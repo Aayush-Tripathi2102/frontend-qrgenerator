@@ -1,65 +1,172 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useEffect } from "react";
+import QRCode from "qrcode";
+import { useAuth } from "@/app/context/AuthContext";
+import { useRouter } from "next/navigation";
+import { useEvents } from "@/app/context/EventContext";
 
 export default function Home() {
+  const [eventName, setEventName] = useState("");
+  const [eventDesc, setEventDesc] = useState("");
+  const [images, setImages] = useState<FileList | null>(null);
+  const [qrText, setQrText] = useState("");
+  const [qr, setQr] = useState<string | null>(null);
+  const [darkColor, setDarkColor] = useState("#000000FF");
+  const [lightColor, setLightColor] = useState("#FFBF6000");
+
+  const { user, loading, logout } = useAuth();
+  const router = useRouter();
+
+  const { events, loading: eventsLoading, error, createEvent } = useEvents();
+
+  useEffect(() => {
+    if (!loading && !user) router.replace("/login");
+  }, [user, loading, router]);
+
+  const opts = {
+    errorCorrectionLevel: "L" as const,
+    type: "image/png" as const,
+    quality: 0.3,
+    margin: 1,
+    color: { dark: darkColor, light: lightColor },
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // TODO: upload images if needed & get URLs
+    const success = await createEvent({
+      name: eventName,
+      description: eventDesc,
+      image: "", // replace with uploaded result if needed
+    });
+
+    if (!success) return;
+
+    // Generate QR only if DB save succeeded
+    QRCode.toDataURL(qrText || eventName, opts, (err, url) => {
+      if (err) return console.error(err);
+      setQr(url);
+    });
+
+    setEventName("");
+    setEventDesc("");
+    setImages(null);
+    setQrText("");
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
+    <div className="min-h-screen bg-linear-to-br from-slate-50 via-blue-50 to-indigo-100 py-8 px-4 sm:px-6 lg:px-8">
+      {/* Navbar */}
+      <nav className="flex items-center justify-between py-4 px-2 sm:px-6 mb-8 bg-white/80 shadow rounded-2xl max-w-2xl mx-auto mt-4">
+        <span className="text-xl sm:text-2xl font-bold text-blue-700">
+          Event QR Generator
+        </span>
+        <button
+          onClick={logout}
+          className="bg-blue-600 text-white px-4 py-2 rounded-lg font-semibold hover:bg-blue-700 transition-all text-sm sm:text-base"
+        >
+          Logout
+        </button>
+      </nav>
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-4xl font-bold text-center mb-8">
+          Event QR Generator
+        </h1>
+
+        {/* SINGLE FORM */}
+        <form
+          onSubmit={handleSubmit}
+          className="bg-white rounded-2xl shadow-xl p-6 space-y-6"
+        >
+          <div>
+            <label className="font-semibold">Event Name</label>
+            <input
+              value={eventName}
+              onChange={(e) => setEventName(e.target.value)}
+              required
+              className="w-full px-4 py-3 border rounded-lg"
             />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </div>
+
+          <div>
+            <label className="font-semibold">Event Description</label>
+            <textarea
+              value={eventDesc}
+              onChange={(e) => setEventDesc(e.target.value)}
+              rows={3}
+              className="w-full px-4 py-3 border rounded-lg"
+            />
+          </div>
+
+          <div>
+            <label className="font-semibold">Event Images</label>
+            <input
+              type="file"
+              multiple
+              accept="image/*"
+              onChange={(e) => setImages(e.target.files)}
+              className="w-full"
+            />
+          </div>
+
+          <div>
+            <label className="font-semibold">
+              QR Code Content <span className="text-red-500">*</span>
+            </label>
+            <input
+              value={qrText}
+              onChange={(e) => setQrText(e.target.value)}
+              required
+              placeholder="https://yourevent.com/register"
+              className="w-full px-4 py-3 border rounded-lg"
+            />
+          </div>
+
+          <div className="flex gap-4">
+            <div className="flex-1">
+              <label className="font-semibold">QR Dark Color</label>
+              <input
+                type="color"
+                value={darkColor.slice(0, 7)}
+                onChange={(e) => setDarkColor(e.target.value + "FF")}
+                className="w-full h-10"
+              />
+            </div>
+
+            <div className="flex-1">
+              <label className="font-semibold">QR Light Color</label>
+              <input
+                type="color"
+                value={lightColor.slice(0, 7)}
+                onChange={(e) => setLightColor(e.target.value + "FF")}
+                className="w-full h-10"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            className="w-full bg-blue-600 text-white py-4 rounded-lg font-semibold"
           >
-            Documentation
-          </a>
-        </div>
-      </main>
+            Save Event & Generate QR
+          </button>
+        </form>
+
+        {/* QR Preview */}
+        {qr && (
+          <div className="mt-8 text-center">
+            <img src={qr} className="mx-auto w-40 h-40" />
+            <a href={qr} download="event-qr.png" className="btn">
+              Download QR
+            </a>
+          </div>
+        )}
+
+        {/* Events list under it */}
+        {/* (keep your existing list code here) */}
+      </div>
     </div>
   );
 }
